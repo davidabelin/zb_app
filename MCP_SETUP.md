@@ -215,9 +215,11 @@ configured formative entries (deduplicated), a server-random koan, retrieval
 time, and exact loaded identifiers. It does not call a model, acquire a write
 lock, write memory, or certify that the host understood the material.
 
-The maintained source is the outer repository's `zenbot_knowledge` directory.
-Run its `scripts/build_zenbot_plugin.py`, then `--check`, to regenerate both the
-plugin references and this repository's `zb_mcp/data/startup_bundle.json`. Commit
+The maintained source is the outer repository's `zenbot_plugin` directory:
+its five startup references and `preparation.json`. Run
+`scripts/build_zenbot_plugin.py`, then `--check`, to regenerate and verify this
+repository's `zb_mcp/data/startup_bundle.json`. The build does not write plugin
+files. Commit
 the generated bundle with application changes; production has no dependency on
 the outer checkout. Do not place it under the excluded `config/` directory.
 Canonical memories stay in live storage and are never copied into the bundle.
@@ -232,9 +234,9 @@ Regenerate `zb_mcp/output_schemas.json` with the existing exporter after changin
 the separate preparation schema. Existing REST operations remain unchanged.
 
 Rollout: run the tests and document build check, deploy with the smoke script,
-verify the version's health/readiness and authenticated preparation, then promote
-only service `mcp`. Publish plugin 0.149.6 after the canonical endpoint exposes
-the tool. Preserve the previous version for rollback. Read back the plugin
+verify the version's readiness and authenticated preparation, then promote
+only service `mcp`. Publish the matching plugin release after the canonical
+endpoint exposes the tool. Preserve the previous version for rollback. Read back the plugin
 release and test a fresh host chat; transport success is not behavioural acceptance.
 Preparation tests require no paid model call or canonical memory mutation.
 

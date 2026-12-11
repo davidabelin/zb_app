@@ -788,6 +788,19 @@ def test_contract_export_matches_checked_in_snapshot():
     )
 
 
+def test_plugin_source_matches_deployed_startup_bundle():
+    import runpy
+
+    app_root = Path(__file__).parents[1]
+    source_root = app_root.parent
+    builder = source_root / "scripts/build_zenbot_plugin.py"
+    if not builder.exists():
+        pytest.skip("Plugin source lives in the sibling repository")
+    outputs = runpy.run_path(str(builder))["build_outputs"](source_root)
+    target = app_root / "zb_mcp/data/startup_bundle.json"
+    assert outputs == {target: target.read_bytes()}
+
+
 def test_reconciliation_preserves_receipt_and_releases_only_owned_locks(db):
     now = datetime.now(timezone.utc)
     store = OperationStore(db, clock=lambda: now)
@@ -1138,11 +1151,13 @@ def prepared_runtime(runtime):
     """Provide a complete canonical history without relying on production storage."""
     from zb_services import preparation
 
+    selected_entries = preparation.load_bundle()["memory_policy"]["formative_memories"]
+    latest = max(93, *(int(entry["serial_number"]) for entry in selected_entries))
     rows = [
         {**memory_entry(), "serial_number": f"{i:03}", "title": f"Memory {i}"}
-        for i in range(1, 94)
+        for i in range(1, latest + 1)
     ]
-    for selected in preparation.load_bundle()["memory_policy"]["formative_memories"]:
+    for selected in selected_entries:
         rows[int(selected["serial_number"]) - 1]["title"] = selected["expected_title"]
     runtime.bucket.blob(utilities.config.MEMORY_LOGBOOK).upload_from_string(
         json.dumps(rows)
@@ -1169,8 +1184,8 @@ def test_preparation_is_complete_read_only_and_independent_of_write_lock(
     assert not result.is_error, result
     value = result.structured_content
     jsonschema.validate(value, adapter.output_schema("prepareZenbotSession"))
-    assert value["loaded_memory_serials"] == ["081", "084", "090", "093", "092"]
-    assert value["latest_memory_serial"] == "093"
+    assert value["loaded_memory_serials"] == ["081", "084", "090", "099", "098"]
+    assert value["latest_memory_serial"] == "099"
     assert len(value["memory_summaries"]) == 12
     assert value["koan"] == koan
     assert len(value["documents"]) == 5
@@ -1186,13 +1201,13 @@ def test_preparation_is_complete_read_only_and_independent_of_write_lock(
 def test_preparation_reads_new_canonical_entries(prepared_runtime):
     runtime = prepared_runtime
     rows = utilities.load_memory_logbook()
-    rows.append({**memory_entry(), "serial_number": "094", "title": "New live entry"})
+    rows.append({**memory_entry(), "serial_number": "100", "title": "New live entry"})
     runtime.bucket.blob(utilities.config.MEMORY_LOGBOOK).upload_from_string(
         json.dumps(rows)
     )
     value = call(runtime, "prepareZenbotSession").structured_content
-    assert value["latest_memory_serial"] == "094"
-    assert value["loaded_memory_serials"] == ["081", "084", "090", "093", "094"]
+    assert value["latest_memory_serial"] == "100"
+    assert value["loaded_memory_serials"] == ["081", "084", "090", "099", "100"]
     assert value["memories"][-1]["title"] == "New live entry"
 
 
